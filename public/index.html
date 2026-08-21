@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Can I Run LLM?</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🚀 Can I Run <span class="accent">LLM</span>?</h1>
+      <p class="subtitle">Nhập tên model hoặc link HuggingFace để kiểm tra máy bạn chạy mượt tới đâu</p>
+    </header>
+
+    <!-- Hardware card -->
+    <section class="card" id="hardware-card">
+      <div class="card-header">
+        <h2>🖥️ Phần cứng của máy</h2>
+        <span class="detect-status" id="detect-status">Đang detect...</span>
+      </div>
+      <div class="hw-grid">
+        <div class="hw-item">
+          <label for="hw-gpu-name">GPU</label>
+          <input type="text" id="hw-gpu-name" placeholder="VD: RTX 3050" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-vram">VRAM (GB)</label>
+          <input type="number" id="hw-vram" min="0" step="0.5" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-gpu-bw">Băng thông GPU (GB/s)</label>
+          <input type="number" id="hw-gpu-bw" min="1" step="1" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-gpu-flops">GPU FP16 (TFLOPS)</label>
+          <input type="number" id="hw-gpu-flops" min="0.1" step="0.1" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-ram">RAM (GB)</label>
+          <input type="number" id="hw-ram" min="0" step="1" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-ram-bw">Băng thông RAM (GB/s)</label>
+          <input type="number" id="hw-ram-bw" min="1" step="1" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-cpu">CPU</label>
+          <input type="text" id="hw-cpu" placeholder="VD: i5-13400F" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-cpu-gflops">CPU (GFLOPS)</label>
+          <input type="number" id="hw-cpu-gflops" min="10" step="10" />
+        </div>
+        <div class="hw-item">
+          <label for="hw-os">Hệ điều hành</label>
+          <select id="hw-os">
+            <option value="windows">Windows</option>
+            <option value="mac-arm">macOS (Apple Silicon)</option>
+            <option value="mac-intel">macOS (Intel)</option>
+            <option value="linux">Linux</option>
+          </select>
+        </div>
+      </div>
+      <p class="hint">Thông số tự detect từ máy — bạn có thể sửa tay để giả lập cấu hình khác.</p>
+    </section>
+
+    <!-- Model input -->
+    <section class="card">
+      <div class="card-header"><h2>🤗 Model cần kiểm tra</h2></div>
+      <div class="search-row">
+        <input
+          type="text"
+          id="model-input"
+          placeholder="VD: Qwen/Qwen2.5-7B-Instruct hoặc https://huggingface.co/meta-llama/Llama-3.1-8B"
+        />
+        <button id="check-btn">Kiểm tra</button>
+      </div>
+      <div class="examples">
+        <span>Thử nhanh:</span>
+        <button class="chip" data-model="Qwen/Qwen2.5-7B-Instruct">Qwen2.5-7B</button>
+        <button class="chip" data-model="meta-llama/Llama-3.1-8B-Instruct">Llama-3.1-8B</button>
+        <button class="chip" data-model="Qwen/Qwen2.5-14B-Instruct">Qwen2.5-14B</button>
+        <button class="chip" data-model="bartowski/Meta-Llama-3.1-8B-Instruct-GGUF">Llama-3.1-8B GGUF</button>
+        <button class="chip" data-model="microsoft/phi-4">Phi-4</button>
+      </div>
+      <div class="options-row">
+        <label for="ctx-select">Độ dài context dự kiến:</label>
+        <select id="ctx-select">
+          <option value="2048">2K tokens</option>
+          <option value="4096">4K tokens</option>
+          <option value="8192" selected>8K tokens</option>
+          <option value="16384">16K tokens</option>
+          <option value="32768">32K tokens</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Status / error -->
+    <div id="status" class="status hidden"></div>
+
+    <!-- Results -->
+    <section id="results" class="hidden">
+      <div class="card" id="model-info-card"></div>
+      <div class="card" id="verdict-card"></div>
+    </section>
+
+    <footer>
+      <p>
+        Ước lượng dựa trên số tham số, mức quantization, VRAM/RAM và băng thông bộ nhớ —
+        tốc độ thực tế phụ thuộc runtime (llama.cpp, Ollama, LM Studio...) và có thể chênh lệch.
+      </p>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
