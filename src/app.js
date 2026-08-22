@@ -195,13 +195,13 @@ async function loadHardware() {
     } else {
       $('hw-os').value = 'linux';
     }
-    statusEl.textContent = '✓ Đã detect tự động';
+    statusEl.textContent = 'Đã detect tự động';
     statusEl.classList.add('ok');
   } catch (err) {
     // No local backend (static deploy like Vercel) → detect from browser APIs
     try {
       await detectFromBrowser();
-      statusEl.textContent = '✓ Detect từ trình duyệt — kiểm tra lại VRAM/RAM';
+      statusEl.textContent = 'Detect từ trình duyệt — kiểm tra lại VRAM/RAM';
       statusEl.classList.add('ok');
     } catch (fallbackErr) {
       statusEl.textContent = 'Không detect được — nhập tay';
@@ -470,14 +470,19 @@ function estimate(weightsGB, kvReadGB, ctxBufGB, ctx, paramsB, hw) {
 function verdictOf(result) {
   if (!result.fits) return { label: 'OOM — Tràn bộ nhớ', cls: 's0', score: 0 };
   const t = result.toks;
-  if (t >= 25) return { label: 'Rất mượt 🔥', cls: 's5', score: 5 };
-  if (t >= 12) return { label: 'Đủ dùng chat ✨', cls: 's4', score: 4 };
-  if (t >= 5) return { label: 'Hơi chậm — ổn cho batch 👍', cls: 's3', score: 3 };
-  if (t >= 3) return { label: 'Chậm 🐢', cls: 's2', score: 2 };
-  return { label: 'Rất chậm/lag 🥶', cls: 's1', score: 1 };
+  if (t >= 25) return { label: 'Rất mượt', cls: 's5', score: 5 };
+  if (t >= 12) return { label: 'Đủ dùng chat', cls: 's4', score: 4 };
+  if (t >= 5) return { label: 'Hơi chậm — ổn cho batch', cls: 's3', score: 3 };
+  if (t >= 3) return { label: 'Chậm', cls: 's2', score: 2 };
+  return { label: 'Rất chậm/lag', cls: 's1', score: 1 };
 }
 
 // ---------- Rendering ----------
+
+const ICON_CHART =
+  '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>';
+const ICON_LINK =
+  '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 
 function fmtParams(params) {
   if (!params) return '?';
@@ -508,7 +513,7 @@ function renderModelInfo(modelId, info, paramsInfo, config, isGguf) {
   const safeId = escapeHtml(modelId);
   return `
     <div class="model-title">
-      <a href="https://huggingface.co/${safeId}" target="_blank" rel="noopener">🤗 ${safeId}</a>
+      <a href="https://huggingface.co/${safeId}" target="_blank" rel="noopener">${ICON_LINK}${safeId}</a>
     </div>
     <div class="meta-grid">
       <div class="meta-box"><div class="k">Số tham số</div><div class="v">${fmtParams(paramsInfo.params)}</div></div>
@@ -517,10 +522,10 @@ function renderModelInfo(modelId, info, paramsInfo, config, isGguf) {
       <div class="meta-box"><div class="k">Lượt tải</div><div class="v">${downloads}</div></div>
     </div>
     ${paramsInfo.source && paramsInfo.source !== 'safetensors metadata'
-      ? `<p class="warn-note">⚠️ Số tham số ước lượng từ ${escapeHtml(paramsInfo.source)} — có thể lệch.</p>`
+      ? `<p class="warn-note">Số tham số ước lượng từ ${escapeHtml(paramsInfo.source)} — có thể lệch.</p>`
       : ''}
     ${config && config.num_experts_per_tok
-      ? '<p class="warn-note">⚠️ Model MoE: vẫn phải nạp toàn bộ trọng số vào bộ nhớ, nhưng tốc độ thực tế nhanh hơn ước lượng bên dưới.</p>'
+      ? '<p class="warn-note">Model MoE: vẫn phải nạp toàn bộ trọng số vào bộ nhớ, nhưng tốc độ thực tế nhanh hơn ước lượng bên dưới.</p>'
       : ''}
   `;
 }
@@ -555,7 +560,7 @@ function renderVerdictTable(rows, headline) {
     </tr>
   `;
   return `
-    <div class="card-header"><h2>📊 Kết quả</h2></div>
+    <div class="card-header"><h2>${ICON_CHART} Kết quả</h2></div>
     ${headline}
     <div class="table-wrap"><table>${header}${rows.join('')}</table></div>
     <p class="hint">
@@ -567,14 +572,14 @@ function renderVerdictTable(rows, headline) {
 
 function buildHeadline(bestRow, allSlow) {
   if (!bestRow) {
-    return '<p class="summary-line bad"><strong>❌ Máy này không đủ bộ nhớ</strong> để chạy model ở bất kỳ mức quant nào.</p>';
+    return '<p class="summary-line bad"><strong>Máy này không đủ bộ nhớ</strong> để chạy model ở bất kỳ mức quant nào.</p>';
   }
   const { name, result } = bestRow;
   const verdict = verdictOf(result);
   if (allSlow) {
-    return `<p class="summary-line bad"><strong>⚠️ Không có mức quant nào chạy tốt trên máy này</strong> — nhanh nhất là ${escapeHtml(name)}: ${fmtToks(result.toks)} (${verdict.label}). Nên chọn model nhỏ hơn.</p>`;
+    return `<p class="summary-line bad"><strong>Không có mức quant nào chạy tốt trên máy này</strong> — nhanh nhất là ${escapeHtml(name)}: ${fmtToks(result.toks)} (${verdict.label}). Nên chọn model nhỏ hơn.</p>`;
   }
-  return `<p class="summary-line">✅ Mức tốt nhất nên dùng: <strong>${escapeHtml(name)}</strong> — ${escapeHtml(result.placement)}, ${fmtToks(result.toks)} (${verdict.label})</p>`;
+  return `<p class="summary-line">Mức tốt nhất nên dùng: <strong>${escapeHtml(name)}</strong> — ${escapeHtml(result.placement)}, ${fmtToks(result.toks)} (${verdict.label})</p>`;
 }
 
 // Pick the row to recommend: best verdict score; ties go to higher quality
@@ -619,6 +624,31 @@ function setStatus(kind, message) {
   el.textContent = message;
 }
 
+// Placeholder khối xám nhấp nháy trong lúc chờ HuggingFace API
+function showSkeleton() {
+  $('model-info-card').innerHTML = `
+    <div class="skel skel-title"></div>
+    <div class="skel-row">
+      <div class="skel skel-box"></div><div class="skel skel-box"></div>
+      <div class="skel skel-box"></div><div class="skel skel-box"></div>
+    </div>
+  `;
+  $('verdict-card').innerHTML = `
+    <div class="card-header"><h2>${ICON_CHART} Kết quả</h2></div>
+    <div class="skel skel-line"></div>
+    <div class="skel skel-line short"></div>
+    <div class="skel skel-line"></div>
+  `;
+  revealResults();
+}
+
+function revealResults() {
+  const results = $('results');
+  results.classList.remove('hidden');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  results.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
 async function runCheck() {
   const modelId = parseModelId($('model-input').value);
   if (!modelId) {
@@ -628,8 +658,8 @@ async function runCheck() {
 
   const btn = $('check-btn');
   btn.disabled = true;
-  setStatus('loading', `⏳ Đang lấy thông tin ${modelId} từ HuggingFace...`);
-  $('results').classList.add('hidden');
+  setStatus('loading', `Đang lấy thông tin ${modelId} từ HuggingFace...`);
+  showSkeleton();
 
   try {
     await hardwareReady; // don't compute against empty hardware fields
@@ -647,12 +677,12 @@ async function runCheck() {
     if (!compat.ok) {
       $('model-info-card').innerHTML = renderModelInfo(modelId, info, paramsInfo, config, isGgufRepo);
       $('verdict-card').innerHTML = `
-        <div class="card-header"><h2>📊 Kết quả</h2></div>
-        <p class="summary-line bad"><strong>❌ Không tương thích:</strong> ${escapeHtml(compat.reason)}</p>
-        <p class="hint">💡 ${escapeHtml(compat.suggestion)}</p>
+        <div class="card-header"><h2>${ICON_CHART} Kết quả</h2></div>
+        <p class="summary-line bad"><strong>Không tương thích:</strong> ${escapeHtml(compat.reason)}</p>
+        <p class="hint">${escapeHtml(compat.suggestion)}</p>
       `;
-      $('results').classList.remove('hidden');
-      setStatus('error', `❌ ${compat.reason}`);
+      revealResults();
+      setStatus('error', compat.reason);
       return;
     }
 
@@ -695,14 +725,15 @@ async function runCheck() {
 
     let infoHtml = renderModelInfo(modelId, info, paramsInfo, config, isGgufRepo);
     if (ggufAuxNames.length > 0) {
-      infoHtml += `<p class="warn-note">ℹ️ Đã bỏ qua ${ggufAuxNames.length} file phụ trợ (không phải model độc lập): ${escapeHtml(ggufAuxNames.slice(0, 5).join(', '))}${ggufAuxNames.length > 5 ? '…' : ''}</p>`;
+      infoHtml += `<p class="warn-note">Đã bỏ qua ${ggufAuxNames.length} file phụ trợ (không phải model độc lập): ${escapeHtml(ggufAuxNames.slice(0, 5).join(', '))}${ggufAuxNames.length > 5 ? '…' : ''}</p>`;
     }
     $('model-info-card').innerHTML = infoHtml;
     $('verdict-card').innerHTML = renderVerdictTable(rows, buildHeadline(best, allSlow));
-    $('results').classList.remove('hidden');
+    revealResults();
     setStatus(null);
   } catch (err) {
-    setStatus('error', `❌ ${err.message}`);
+    $('results').classList.add('hidden');
+    setStatus('error', err.message);
   } finally {
     btn.disabled = false;
   }
