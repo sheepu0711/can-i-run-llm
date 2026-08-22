@@ -4,11 +4,25 @@ Web local kiểm tra một model HuggingFace chạy mượt tới đâu trên m�
 
 ## Chạy
 
+Dev (Vite, có HMR):
+
 ```bash
-node server.js
+npm install
+npm run dev          # http://localhost:5173
 ```
 
-Mở http://localhost:3456
+Muốn detect phần cứng thật qua `/api/hardware`, chạy song song server Node:
+
+```bash
+npm run local        # server.js tại http://localhost:3456 (Vite đã proxy /api)
+```
+
+Build production:
+
+```bash
+npm run build        # xuất ra dist/
+npm run preview
+```
 
 ## Cách hoạt động
 
@@ -18,8 +32,8 @@ Mở http://localhost:3456
   app tự fallback sang detect bằng browser API: WebGL/WebGPU (tên GPU → tra bảng specs),
   `navigator.deviceMemory` (RAM, Chrome có thể cap ở 8 GB), `hardwareConcurrency` (threads CPU),
   userAgent (OS). VRAM là ước đoán theo dòng GPU — nên kiểm tra và sửa tay lại.
-  `vercel.json` đã cấu hình serve thư mục `public/`.
-- **Frontend** (`public/`): nhập tên model hoặc link HuggingFace →
+  `vercel.json` đã cấu hình build bằng Vite (`framework: vite`, output `dist/`).
+- **Frontend** (`src/`, Vite + vanilla JS, animation CSS): nhập tên model hoặc link HuggingFace →
   - Lấy metadata từ HF API: số tham số (`safetensors.total`), danh sách file (`tree/main`), `config.json`.
   - Repo GGUF: dùng dung lượng file thật của từng bản quant; tự loại file phụ trợ
     không phải model độc lập (mmproj/vision projector, draft model, adapter/LoRA).

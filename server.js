@@ -6,7 +6,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const PORT = 3456;
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const PUBLIC_DIR = path.join(__dirname, 'dist');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
