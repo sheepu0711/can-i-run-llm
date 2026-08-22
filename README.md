@@ -13,7 +13,12 @@ Mở http://localhost:3456
 ## Cách hoạt động
 
 - **Backend** (`server.js`, Node thuần, không dependency): serve frontend + endpoint `/api/hardware`
-  tự detect GPU/VRAM (nvidia-smi), RAM, CPU (PowerShell CIM).
+  tự detect GPU/VRAM (nvidia-smi), RAM, CPU (PowerShell CIM / sysctl trên macOS).
+- **Deploy static (Vercel/Netlify...)**: không có backend nên `/api/hardware` không tồn tại —
+  app tự fallback sang detect bằng browser API: WebGL/WebGPU (tên GPU → tra bảng specs),
+  `navigator.deviceMemory` (RAM, Chrome có thể cap ở 8 GB), `hardwareConcurrency` (threads CPU),
+  userAgent (OS). VRAM là ước đoán theo dòng GPU — nên kiểm tra và sửa tay lại.
+  `vercel.json` đã cấu hình serve thư mục `public/`.
 - **Frontend** (`public/`): nhập tên model hoặc link HuggingFace →
   - Lấy metadata từ HF API: số tham số (`safetensors.total`), danh sách file (`tree/main`), `config.json`.
   - Repo GGUF: dùng dung lượng file thật của từng bản quant; tự loại file phụ trợ

@@ -4,18 +4,24 @@
 
 const GB = 1024 ** 3;
 
-// Known GPU specs: [name, memory bandwidth GB/s, usable FP16 TFLOPS].
+// Known GPU specs: [name, memory bandwidth GB/s, usable FP16 TFLOPS, typical VRAM GB].
+// VRAM is a common-variant guess, only used when detection can't read real VRAM.
 // Pascal (GTX 10xx) has crippled FP16 so FP32 TFLOPS is used there.
+// Apple M-series: VRAM 0 → unified memory, derived from RAM instead.
 const GPU_SPECS = [
-  ['RTX 5090', 1792, 210], ['RTX 5080', 960, 112], ['RTX 5070 TI', 896, 88], ['RTX 5070', 672, 62],
-  ['RTX 5060 TI', 448, 48], ['RTX 5060', 448, 38],
-  ['RTX 4090', 1008, 165], ['RTX 4080', 717, 97], ['RTX 4070 TI SUPER', 672, 88],
-  ['RTX 4070 TI', 504, 80], ['RTX 4070', 504, 58], ['RTX 4060 TI', 288, 44], ['RTX 4060', 272, 30],
-  ['RTX 3090', 936, 71], ['RTX 3080', 760, 60], ['RTX 3070', 448, 40],
-  ['RTX 3060 TI', 448, 32], ['RTX 3060', 360, 25], ['RTX 3050', 224, 18],
-  ['RTX 2080 TI', 616, 27], ['RTX 2080', 448, 20], ['RTX 2070', 448, 15], ['RTX 2060', 336, 13],
-  ['GTX 1660', 336, 10], ['GTX 1650', 128, 6],
-  ['GTX 1080 TI', 484, 11], ['GTX 1080', 320, 9], ['GTX 1070', 256, 6.5], ['GTX 1060', 192, 4.4],
+  ['RTX 5090', 1792, 210, 32], ['RTX 5080', 960, 112, 16], ['RTX 5070 TI', 896, 88, 16], ['RTX 5070', 672, 62, 12],
+  ['RTX 5060 TI', 448, 48, 8], ['RTX 5060', 448, 38, 8],
+  ['RTX 4090', 1008, 165, 24], ['RTX 4080', 717, 97, 16], ['RTX 4070 TI SUPER', 672, 88, 16],
+  ['RTX 4070 TI', 504, 80, 12], ['RTX 4070', 504, 58, 12], ['RTX 4060 TI', 288, 44, 8], ['RTX 4060', 272, 30, 8],
+  ['RTX 3090', 936, 71, 24], ['RTX 3080', 760, 60, 10], ['RTX 3070', 448, 40, 8],
+  ['RTX 3060 TI', 448, 32, 8], ['RTX 3060', 360, 25, 12], ['RTX 3050', 224, 18, 8],
+  ['RTX 2080 TI', 616, 27, 11], ['RTX 2080', 448, 20, 8], ['RTX 2070', 448, 15, 8], ['RTX 2060', 336, 13, 6],
+  ['GTX 1660', 336, 10, 6], ['GTX 1650', 128, 6, 4],
+  ['GTX 1080 TI', 484, 11, 11], ['GTX 1080', 320, 9, 8], ['GTX 1070', 256, 6.5, 8], ['GTX 1060', 192, 4.4, 6],
+  ['M4 MAX', 546, 34, 0], ['M4 PRO', 273, 17, 0], ['M4', 120, 9, 0],
+  ['M3 MAX', 400, 28, 0], ['M3 PRO', 150, 14, 0], ['M3', 100, 7, 0],
+  ['M2 MAX', 400, 27, 0], ['M2 PRO', 200, 13, 0], ['M2', 100, 7, 0],
+  ['M1 MAX', 400, 21, 0], ['M1 PRO', 200, 10, 0], ['M1', 68, 5, 0],
 ];
 
 const DEFAULT_GPU_BW = 250;
@@ -69,7 +75,91 @@ const $ = (id) => document.getElementById(id);
 function guessGpuSpecs(name) {
   const upper = (name || '').toUpperCase();
   const hit = GPU_SPECS.find(([key]) => upper.includes(key));
-  return hit ? { bw: hit[1], tflops: hit[2] } : { bw: DEFAULT_GPU_BW, tflops: DEFAULT_GPU_TFLOPS };
+  return hit
+    ? { bw: hit[1], tflops: hit[2], vram: hit[3] }
+    : { bw: DEFAULT_GPU_BW, tflops: DEFAULT_GPU_TFLOPS, vram: 0 };
+}
+
+// ---------- Browser-side hardware detection (static deploy: Vercel/Netlify...) ----------
+// The /api/hardware endpoint only exists when running the local Node server.
+// On a static host we detect from browser APIs instead: WebGPU/WebGL for the GPU,
+// deviceMemory (capped at 8 by Chrome) for RAM, hardwareConcurrency for CPU threads.
+
+async function getBrowserGpuName() {
+  const candidates = [];
+  // WebGL first: UNMASKED_RENDERER usually carries the full model name
+  // ("NVIDIA GeForce RTX 3050..."), while WebGPU may only say "nvidia ampere".
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext && String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+    if (name) candidates.push(name);
+  } catch { /* ignore */ }
+  try {
+    if (navigator.gpu) {
+      const adapter = await navigator.gpu.requestAdapter();
+      const info = adapter && (adapter.info ||
+        (adapter.requestAdapterInfo ? await adapter.requestAdapterInfo() : null));
+      const desc = info && (info.description ||
+        [info.vendor, info.architecture].filter(Boolean).join(' '));
+      if (desc && desc.trim()) candidates.push(desc.trim());
+    }
+  } catch { /* ignore */ }
+
+  const isKnown = (raw) => {
+    const upper = cleanGpuName(raw).toUpperCase();
+    return GPU_SPECS.some(([key]) => upper.includes(key));
+  };
+  return candidates.find(isKnown) || candidates[0] || '';
+}
+
+// "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 (0x00002582) Direct3D11 ...)" → "NVIDIA GeForce RTX 3050"
+function cleanGpuName(raw) {
+  let name = raw;
+  const angle = raw.match(/ANGLE \((.*)\)/); // greedy: keep nested parens intact
+  if (angle) {
+    const parts = angle[1].split(',').map((s) => s.trim());
+    name = parts.find((p) => /GeForce|Radeon|Arc|Apple|Iris|UHD/i.test(p)) || parts[1] || parts[0];
+  }
+  return name
+    .replace(/\(0x[0-9A-Fa-f]+\)?/g, '')
+    .replace(/(Direct3D|D3D|vs_\d|ps_\d).*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detectOsFromBrowser(gpuName) {
+  const ua = navigator.userAgent;
+  if (/Windows/i.test(ua)) return 'windows';
+  if (/Macintosh|Mac OS/i.test(ua)) {
+    // macOS UA reports Intel even on ARM — the GPU name reveals Apple Silicon
+    return /Apple M\d|\bM\d (Pro|Max|Ultra)?/i.test(gpuName) ? 'mac-arm' : 'mac-intel';
+  }
+  return 'linux';
+}
+
+async function detectFromBrowser() {
+  const rawGpu = await getBrowserGpuName();
+  const gpuName = cleanGpuName(rawGpu);
+  const specs = guessGpuSpecs(gpuName);
+  const os = detectOsFromBrowser(gpuName);
+  // deviceMemory is capped at 8 GB — treat as a floor, user should correct upward
+  const ramGB = Number(navigator.deviceMemory) || 16;
+  const threads = Number(navigator.hardwareConcurrency) || 8;
+  const isAppleSilicon = os === 'mac-arm';
+  // Apple unified memory: llama.cpp Metal can use ~65-70% of RAM as "VRAM".
+  // Unknown discrete GPU: assume 8 GB (most common) — status asks the user to verify.
+  const vramGB = isAppleSilicon ? Math.round(ramGB * 0.65) : specs.vram || 8;
+
+  $('hw-gpu-name').value = gpuName || 'Không detect được GPU';
+  $('hw-vram').value = vramGB;
+  $('hw-gpu-bw').value = specs.bw;
+  $('hw-gpu-flops').value = specs.tflops;
+  $('hw-ram').value = ramGB;
+  $('hw-ram-bw').value = DEFAULT_RAM_BW;
+  $('hw-cpu').value = `~${threads} threads (trình duyệt không đọc được tên CPU)`;
+  $('hw-cpu-gflops').value = threads * CPU_GFLOPS_PER_THREAD;
+  $('hw-os').value = os;
 }
 
 async function loadHardware() {
@@ -108,9 +198,16 @@ async function loadHardware() {
     statusEl.textContent = '✓ Đã detect tự động';
     statusEl.classList.add('ok');
   } catch (err) {
-    statusEl.textContent = 'Không detect được — nhập tay';
-    $('hw-gpu-bw').value = DEFAULT_GPU_BW;
-    $('hw-ram-bw').value = DEFAULT_RAM_BW;
+    // No local backend (static deploy like Vercel) → detect from browser APIs
+    try {
+      await detectFromBrowser();
+      statusEl.textContent = '✓ Detect từ trình duyệt — kiểm tra lại VRAM/RAM';
+      statusEl.classList.add('ok');
+    } catch (fallbackErr) {
+      statusEl.textContent = 'Không detect được — nhập tay';
+      $('hw-gpu-bw').value = DEFAULT_GPU_BW;
+      $('hw-ram-bw').value = DEFAULT_RAM_BW;
+    }
   }
 }
 
